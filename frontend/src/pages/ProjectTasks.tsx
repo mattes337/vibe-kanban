@@ -876,7 +876,6 @@ export function ProjectTasks() {
           selectedTaskId={selectedTask?.id}
           selectedSharedTaskId={selectedSharedTaskId}
           onCreateTask={handleCreateNewTask}
-          projectId={projectId!}
         />
       </div>
     );

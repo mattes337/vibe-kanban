@@ -40,6 +40,7 @@ pub struct TaskWithAttemptStatus {
     #[serde(flatten)]
     #[ts(flatten)]
     pub task: Task,
+    pub project_name: String,
     pub has_in_progress_attempt: bool,
     pub has_merged_attempt: bool,
     pub last_attempt_failed: bool,
@@ -152,6 +153,7 @@ impl Task {
             r#"SELECT
   t.id                            AS "id!: Uuid",
   t.project_id                    AS "project_id!: Uuid",
+  p.name                          AS "project_name!: String",
   t.title,
   t.description,
   t.status                        AS "status!: TaskStatus",
@@ -191,6 +193,7 @@ impl Task {
     )                               AS "executor!: String"
 
 FROM tasks t
+JOIN projects p ON t.project_id = p.id
 WHERE t.project_id = $1
 ORDER BY t.created_at DESC"#,
             project_id
@@ -212,6 +215,85 @@ ORDER BY t.created_at DESC"#,
                     created_at: rec.created_at,
                     updated_at: rec.updated_at,
                 },
+                project_name: rec.project_name,
+                has_in_progress_attempt: rec.has_in_progress_attempt != 0,
+                has_merged_attempt: false, // TODO use merges table
+                last_attempt_failed: rec.last_attempt_failed != 0,
+                executor: rec.executor,
+            })
+            .collect();
+
+        Ok(tasks)
+    }
+
+    pub async fn find_all_with_attempt_status(
+        pool: &SqlitePool,
+    ) -> Result<Vec<TaskWithAttemptStatus>, sqlx::Error> {
+        let records = sqlx::query!(
+            r#"SELECT
+  t.id                            AS "id!: Uuid",
+  t.project_id                    AS "project_id!: Uuid",
+  p.name                          AS "project_name!: String",
+  t.title,
+  t.description,
+  t.status                        AS "status!: TaskStatus",
+  t.parent_task_attempt           AS "parent_task_attempt: Uuid",
+  t.shared_task_id                AS "shared_task_id: Uuid",
+  t.created_at                    AS "created_at!: DateTime<Utc>",
+  t.updated_at                    AS "updated_at!: DateTime<Utc>",
+
+  CASE WHEN EXISTS (
+    SELECT 1
+      FROM task_attempts ta
+      JOIN execution_processes ep
+        ON ep.task_attempt_id = ta.id
+     WHERE ta.task_id       = t.id
+       AND ep.status        = 'running'
+       AND ep.run_reason IN ('setupscript','cleanupscript','codingagent')
+     LIMIT 1
+  ) THEN 1 ELSE 0 END            AS "has_in_progress_attempt!: i64",
+
+  CASE WHEN (
+    SELECT ep.status
+      FROM task_attempts ta
+      JOIN execution_processes ep
+        ON ep.task_attempt_id = ta.id
+     WHERE ta.task_id       = t.id
+     AND ep.run_reason IN ('setupscript','cleanupscript','codingagent')
+     ORDER BY ep.created_at DESC
+     LIMIT 1
+  ) IN ('failed','killed') THEN 1 ELSE 0 END
+                                 AS "last_attempt_failed!: i64",
+
+  ( SELECT ta.executor
+      FROM task_attempts ta
+      WHERE ta.task_id = t.id
+     ORDER BY ta.created_at DESC
+      LIMIT 1
+    )                               AS "executor!: String"
+
+FROM tasks t
+JOIN projects p ON t.project_id = p.id
+ORDER BY t.created_at DESC"#
+        )
+        .fetch_all(pool)
+        .await?;
+
+        let tasks = records
+            .into_iter()
+            .map(|rec| TaskWithAttemptStatus {
+                task: Task {
+                    id: rec.id,
+                    project_id: rec.project_id,
+                    title: rec.title,
+                    description: rec.description,
+                    status: rec.status,
+                    parent_task_attempt: rec.parent_task_attempt,
+                    shared_task_id: rec.shared_task_id,
+                    created_at: rec.created_at,
+                    updated_at: rec.updated_at,
+                },
+                project_name: rec.project_name,
                 has_in_progress_attempt: rec.has_in_progress_attempt != 0,
                 has_merged_attempt: false, // TODO use merges table
                 last_attempt_failed: rec.last_attempt_failed != 0,
