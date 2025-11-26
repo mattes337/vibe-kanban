@@ -19,9 +19,18 @@ interface TaskCardProps {
   status: string;
   onViewDetails: (task: Task) => void;
   isOpen?: boolean;
-  projectId: string;
+  projectName?: string;
   sharedTask?: SharedTaskRecord;
 }
+
+const projectNameToColor = (projectName: string) => {
+  let hash = 0;
+  for (let i = 0; i < projectName.length; i++) {
+    hash = projectName.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const color = Math.abs(hash).toString(16).substring(0, 6);
+  return `#${'000000'.substring(0, 6 - color.length)}${color}`;
+};
 
 export function TaskCard({
   task,
@@ -29,7 +38,7 @@ export function TaskCard({
   status,
   onViewDetails,
   isOpen,
-  projectId,
+  projectName,
   sharedTask,
 }: TaskCardProps) {
   const { t } = useTranslation('tasks');
@@ -50,7 +59,7 @@ export function TaskCard({
         const parentAttempt = await attemptsApi.get(task.parent_task_attempt);
         navigate(
           paths.attempt(
-            projectId,
+            task.project_id,
             parentAttempt.task_id,
             task.parent_task_attempt
           )
@@ -60,7 +69,7 @@ export function TaskCard({
         setIsNavigatingToParent(false);
       }
     },
-    [task.parent_task_attempt, projectId, navigate, isNavigatingToParent]
+    [task.parent_task_attempt, task.project_id, navigate, isNavigatingToParent]
   );
 
   const localRef = useRef<HTMLDivElement>(null);
@@ -94,6 +103,15 @@ export function TaskCard({
       }
     >
       <div className="flex flex-col gap-2">
+        {projectName && (
+          <div className="flex items-center gap-2">
+            <div
+              className="w-2 h-2 rounded-full"
+              style={{ backgroundColor: projectNameToColor(projectName) }}
+            />
+            <span className="text-xs text-secondary-foreground">{projectName}</span>
+          </div>
+        )}
         <TaskCardHeader
           title={task.title}
           avatar={

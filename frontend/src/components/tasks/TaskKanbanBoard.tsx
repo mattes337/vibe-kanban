@@ -34,7 +34,6 @@ interface TaskKanbanBoardProps {
   selectedTaskId?: string;
   selectedSharedTaskId?: string | null;
   onCreateTask?: () => void;
-  projectId: string;
 }
 
 function TaskKanbanBoard({
@@ -45,7 +44,6 @@ function TaskKanbanBoard({
   selectedTaskId,
   selectedSharedTaskId,
   onCreateTask,
-  projectId,
 }: TaskKanbanBoardProps) {
   const { userId } = useAuth();
 
@@ -77,8 +75,8 @@ function TaskKanbanBoard({
                       status={statusKey}
                       onViewDetails={onViewTaskDetails}
                       isOpen={selectedTaskId === item.task.id}
-                      projectId={projectId}
                       sharedTask={item.sharedTask}
+                      projectName={item.task.project_name}
                     />
                   );
                 }

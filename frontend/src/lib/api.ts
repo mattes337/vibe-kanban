@@ -330,6 +330,11 @@ export const projectsApi = {
 
 // Task Management APIs
 export const tasksApi = {
+  getAll: async (): Promise<TaskWithAttemptStatus[]> => {
+    const response = await makeRequest('/api/tasks/all');
+    return handleApiResponse<TaskWithAttemptStatus[]>(response);
+  },
+
   getById: async (taskId: string): Promise<Task> => {
     const response = await makeRequest(`/api/tasks/${taskId}`);
     return handleApiResponse<Task>(response);
